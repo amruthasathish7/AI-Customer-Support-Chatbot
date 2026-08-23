@@ -20,49 +20,138 @@
 
     <div class="chat-container">
 
+        <!-- ======================================
+             HEADER
+        ======================================= -->
+
         <div class="header">
 
             <div>
-                <h1>🤖 AI Customer Support</h1>
+
+                <h1>
+                    🤖 AI Customer Support
+                </h1>
 
                 <p>
-                    Ask about orders, payments, returns,
-                    or anything else.
+                    Your intelligent support assistant
                 </p>
+
             </div>
 
-            <button
-                class="new-chat-button"
-                onclick="newChat()">
-                New Chat
-            </button>
+
+            <div class="header-buttons">
+
+                <button
+                    class="history-button"
+                    onclick="showHistory()">
+
+                    📜 History
+
+                </button>
+
+
+                <button
+                    class="new-chat-button"
+                    onclick="newChat()">
+
+                    + New Chat
+
+                </button>
+
+            </div>
 
         </div>
 
+
+        <!-- ======================================
+             CHAT AREA
+        ======================================= -->
 
         <div id="chat-box">
 
             <div class="bot-message">
 
-                Hello! 👋 How can I help you today?
+                Hello! 👋
+
+                <br><br>
+
+                I'm your AI customer support
+                assistant.
+
+                <br><br>
+
+                How can I help you today?
 
             </div>
 
         </div>
 
+
+        <!-- ======================================
+             INPUT AREA
+        ======================================= -->
 
         <div class="input-area">
 
             <input
                 type="text"
                 id="user-input"
-                placeholder="Type your question..."
+                placeholder="Ask me anything..."
                 onkeydown="handleKeyPress(event)"
             >
 
-            <button onclick="sendMessage()">
-                Send
+
+            <button
+                onclick="sendMessage()">
+
+                Send ➤
+
             </button>
+
+        </div>
+
+
+    </div>
+
+
+    <!-- ==========================================
+         HISTORY MODAL
+    =========================================== -->
+
+    <div
+        id="history-modal"
+        class="history-modal">
+
+
+        <div class="history-content">
+
+
+            <div class="history-header">
+
+                <h2>
+                    📜 Chat History
+                </h2>
+
+
+                <button
+                    onclick="closeHistory()"
+                    class="close-button">
+
+                    ✕
+
+                </button>
+
+            </div>
+
+
+            <div
+                id="history-list"
+                class="history-list">
+
+                Loading...
+
+            </div>
+
 
         </div>
 

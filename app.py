@@ -6,6 +6,13 @@ import json
 import re
 import math
 
+from database import (
+    initialize_database,
+    save_conversation,
+    get_chat_history
+)
+
+
 # ==========================================
 # LOAD ENVIRONMENT VARIABLES
 # ==========================================
@@ -18,6 +25,13 @@ load_dotenv()
 # ==========================================
 
 app = Flask(__name__)
+
+
+# ==========================================
+# INITIALIZE DATABASE
+# ==========================================
+
+initialize_database()
 
 
 # ==========================================
@@ -79,7 +93,6 @@ faq_questions = [
     for item in faq_data
 ]
 
-
 faq_words = [
     set(tokenize(question))
     for question in faq_questions
@@ -99,24 +112,18 @@ def find_relevant_faq(user_question):
     best_match = None
     best_score = 0
 
-
     for index, words in enumerate(faq_words):
 
         if not user_words or not words:
             continue
 
-
-        # Find common words
         common_words = (
             user_words.intersection(words)
         )
 
-
-        # Calculate simple similarity
         score = len(common_words) / math.sqrt(
             len(user_words) * len(words)
         )
-
 
         if score > best_score:
 
@@ -124,12 +131,9 @@ def find_relevant_faq(user_question):
 
             best_match = faq_data[index]
 
-
-    # Minimum similarity threshold
     if best_score < 0.15:
 
         return None
-
 
     return {
 
@@ -166,21 +170,49 @@ def new_chat():
 
     global conversation_history
 
-
-    # Clear conversation memory
     conversation_history = []
-
 
     print(
         "Conversation memory cleared."
     )
 
-
     return jsonify({
-
         "success": True
-
     })
+
+
+# ==========================================
+# CHAT HISTORY API
+# ==========================================
+
+@app.route(
+    "/history",
+    methods=["GET"]
+)
+def history():
+
+    conversations = get_chat_history()
+
+    history_data = []
+
+    for conversation in conversations:
+
+        history_data.append({
+
+            "id": conversation["id"],
+
+            "user_message":
+                conversation["user_message"],
+
+            "bot_response":
+                conversation["bot_response"],
+
+            "created_at":
+                conversation["created_at"]
+
+        })
+
+    return jsonify(history_data)
 
 
 # ==========================================
@@ -195,19 +227,13 @@ def chat():
 
     global conversation_history
 
-
-    # Get request data
     data = request.get_json()
 
-
-    # Get user's message
     user_message = data.get(
         "message",
         ""
     ).strip()
 
-
-    # Check empty message
     if not user_message:
 
         return jsonify({
@@ -221,7 +247,7 @@ def chat():
     try:
 
         # ======================================
-        # SEARCH FAQ KNOWLEDGE BASE
+        # SEARCH FAQ
         # ======================================
 
         relevant_faq = find_relevant_faq(
@@ -245,12 +271,10 @@ def chat():
 
             )
 
-
             print(
                 "Retrieved FAQ:",
                 relevant_faq["question"]
             )
-
 
             print(
                 "Similarity:",
@@ -259,7 +283,6 @@ def chat():
                     2
                 )
             )
-
 
         else:
 
@@ -270,7 +293,6 @@ def chat():
                 "general AI question."
 
             )
-
 
             print(
                 "No relevant FAQ found. "
@@ -291,7 +313,6 @@ def chat():
         })
 
 
-        # Keep last 10 messages
         conversation_history = (
             conversation_history[-10:]
         )
@@ -324,10 +345,6 @@ policies.
 Be friendly, professional,
 and concise.
 
-If information from the knowledge
-base is available, use it when
-answering customer-support questions.
-
 CUSTOMER SUPPORT KNOWLEDGE:
 
 {knowledge}
@@ -336,30 +353,26 @@ CUSTOMER SUPPORT KNOWLEDGE:
 
 
         # ======================================
-        # CREATE AI MESSAGE LIST
+        # CREATE MESSAGE LIST
         # ======================================
 
         messages = [
 
             {
-
                 "role": "system",
 
                 "content": system_message
-
             }
 
         ]
 
-
-        # Add conversation history
         messages.extend(
             conversation_history
         )
 
 
         # ======================================
-        # SEND REQUEST TO GROQ
+        # SEND TO GROQ
         # ======================================
 
         response = (
@@ -386,7 +399,7 @@ CUSTOMER SUPPORT KNOWLEDGE:
 
 
         # ======================================
-        # SAVE AI RESPONSE
+        # SAVE BOT RESPONSE TO MEMORY
         # ======================================
 
         conversation_history.append({
@@ -398,9 +411,23 @@ CUSTOMER SUPPORT KNOWLEDGE:
         })
 
 
-        # Keep memory manageable
         conversation_history = (
             conversation_history[-10:]
+        )
+
+
+        # ======================================
+        # SAVE CONVERSATION TO SQLITE
+        # ======================================
+
+        save_conversation(
+            user_message,
+            reply
+        )
+
+
+        print(
+            "Conversation saved to database."
         )
 
 
@@ -421,7 +448,6 @@ CUSTOMER SUPPORT KNOWLEDGE:
             "Error:",
             e
         )
-
 
         return jsonify({
 

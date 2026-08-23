@@ -1,75 +1,102 @@
+// ==========================================
+// SEND MESSAGE
+// ==========================================
+
 async function sendMessage() {
 
-    const input = document.getElementById("user-input");
-    const message = input.value.trim();
+    const input =
+        document.getElementById("user-input");
+
+    const message =
+        input.value.trim();
 
     if (message === "") {
         return;
     }
 
-    const chatBox = document.getElementById("chat-box");
+
+    const chatBox =
+        document.getElementById("chat-box");
 
 
-    // -----------------------------
-    // Display user message
-    // -----------------------------
+    // ------------------------------------------
+    // USER MESSAGE
+    // ------------------------------------------
 
-    const userMessage = document.createElement("div");
+    const userMessage =
+        document.createElement("div");
 
-    userMessage.className = "user-message";
+    userMessage.className =
+        "user-message";
 
-    userMessage.textContent = message;
+    userMessage.textContent =
+        message;
 
-    chatBox.appendChild(userMessage);
+    chatBox.appendChild(
+        userMessage
+    );
 
 
     // Clear input
     input.value = "";
 
 
-    // -----------------------------
-    // Show thinking message
-    // -----------------------------
+    // ------------------------------------------
+    // THINKING MESSAGE
+    // ------------------------------------------
 
-    const botMessage = document.createElement("div");
+    const botMessage =
+        document.createElement("div");
 
-    botMessage.className = "bot-message";
+    botMessage.className =
+        "bot-message";
 
-    botMessage.textContent = "Thinking...";
+    botMessage.textContent =
+        "Thinking...";
 
-    chatBox.appendChild(botMessage);
+    chatBox.appendChild(
+        botMessage
+    );
 
 
-    // Scroll to latest message
-    chatBox.scrollTop = chatBox.scrollHeight;
+    chatBox.scrollTop =
+        chatBox.scrollHeight;
 
 
-    // -----------------------------
-    // Send message to Flask
-    // -----------------------------
+    // ------------------------------------------
+    // SEND TO FLASK
+    // ------------------------------------------
 
     try {
 
-        const response = await fetch("/chat", {
+        const response =
+            await fetch(
+                "/chat",
+                {
+                    method: "POST",
 
-            method: "POST",
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
 
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify({
-                message: message
-            })
-
-        });
-
-
-        const data = await response.json();
+                    body: JSON.stringify({
+                        message: message
+                    })
+                }
+            );
 
 
-        // Display AI response
-        botMessage.textContent = data.reply;
+        const data =
+            await response.json();
+
+
+        // --------------------------------------
+        // DISPLAY AI RESPONSE
+        // --------------------------------------
+
+        botMessage.textContent =
+            data.reply;
 
 
     } catch (error) {
@@ -82,8 +109,8 @@ async function sendMessage() {
     }
 
 
-    // Scroll to latest message
-    chatBox.scrollTop = chatBox.scrollHeight;
+    chatBox.scrollTop =
+        chatBox.scrollHeight;
 }
 
 
@@ -98,7 +125,6 @@ function handleKeyPress(event) {
         sendMessage();
 
     }
-
 }
 
 
@@ -110,28 +136,41 @@ async function newChat() {
 
     try {
 
-        const response = await fetch(
-            "/new-chat",
-            {
-                method: "POST"
-            }
-        );
+        const response =
+            await fetch(
+                "/new-chat",
+                {
+                    method: "POST"
+                }
+            );
 
 
-        const data = await response.json();
+        const data =
+            await response.json();
 
 
         if (data.success) {
 
             const chatBox =
-                document.getElementById("chat-box");
+                document.getElementById(
+                    "chat-box"
+                );
 
 
             chatBox.innerHTML = `
 
                 <div class="bot-message">
 
-                    Hello! 👋 How can I help you today?
+                    Hello! 👋
+
+                    <br><br>
+
+                    I'm your AI customer support
+                    assistant.
+
+                    <br><br>
+
+                    How can I help you today?
 
                 </div>
 
@@ -144,5 +183,210 @@ async function newChat() {
         console.error(error);
 
     }
-
 }
+
+
+// ==========================================
+// SHOW CHAT HISTORY
+// ==========================================
+
+async function showHistory() {
+
+    const modal =
+        document.getElementById(
+            "history-modal"
+        );
+
+
+    const historyList =
+        document.getElementById(
+            "history-list"
+        );
+
+
+    modal.style.display =
+        "flex";
+
+
+    historyList.innerHTML =
+        "Loading...";
+
+
+    try {
+
+        const response =
+            await fetch(
+                "/history"
+            );
+
+
+        const history =
+            await response.json();
+
+
+        // --------------------------------------
+        // NO HISTORY
+        // --------------------------------------
+
+        if (history.length === 0) {
+
+            historyList.innerHTML = `
+
+                <div class="empty-history">
+
+                    💬
+
+                    <p>
+                        No conversations yet.
+                    </p>
+
+                </div>
+
+            `;
+
+            return;
+        }
+
+
+        // --------------------------------------
+        // DISPLAY HISTORY
+        // --------------------------------------
+
+        historyList.innerHTML = "";
+
+
+        history.forEach(
+            conversation => {
+
+                const item =
+                    document.createElement(
+                        "div"
+                    );
+
+
+                item.className =
+                    "history-item";
+
+
+                item.innerHTML = `
+
+                    <div class="history-question">
+
+                        <strong>
+                            You
+                        </strong>
+
+                        <span>
+                            ${escapeHtml(
+                                conversation.user_message
+                            )}
+                        </span>
+
+                    </div>
+
+
+                    <div class="history-answer">
+
+                        <strong>
+                            AI
+                        </strong>
+
+                        <span>
+                            ${escapeHtml(
+                                conversation.bot_response
+                            )}
+                        </span>
+
+                    </div>
+
+
+                    <div class="history-time">
+
+                        ${conversation.created_at}
+
+                    </div>
+
+                `;
+
+
+                historyList.appendChild(
+                    item
+                );
+
+            }
+        );
+
+
+    } catch (error) {
+
+        console.error(error);
+
+        historyList.innerHTML = `
+
+            <p>
+                Unable to load chat history.
+            </p>
+
+        `;
+
+    }
+}
+
+
+// ==========================================
+// CLOSE HISTORY
+// ==========================================
+
+function closeHistory() {
+
+    const modal =
+        document.getElementById(
+            "history-modal"
+        );
+
+
+    modal.style.display =
+        "none";
+}
+
+
+// ==========================================
+// ESCAPE HTML
+// ==========================================
+
+function escapeHtml(text) {
+
+    const div =
+        document.createElement(
+            "div"
+        );
+
+    div.textContent =
+        text;
+
+    return div.innerHTML;
+}
+
+
+// ==========================================
+// CLOSE MODAL WHEN CLICKING OUTSIDE
+// ==========================================
+
+window.addEventListener(
+    "click",
+    function(event) {
+
+        const modal =
+            document.getElementById(
+                "history-modal"
+            );
+
+
+        if (event.target === modal) {
+
+            closeHistory();
+
+        }
+
+    }
+);
