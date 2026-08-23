@@ -3,13 +3,16 @@ from dotenv import load_dotenv
 from groq import Groq
 import os
 import json
-import re
-import math
 
 from database import (
     initialize_database,
     save_conversation,
     get_chat_history
+)
+
+from embeddings import (
+    create_embeddings,
+    find_most_similar
 )
 
 
@@ -66,26 +69,7 @@ print(
 
 
 # ==========================================
-# CONVERSATION MEMORY
-# ==========================================
-
-conversation_history = []
-
-
-# ==========================================
-# TEXT PROCESSING
-# ==========================================
-
-def tokenize(text):
-
-    return re.findall(
-        r"\b[a-zA-Z0-9]+\b",
-        text.lower()
-    )
-
-
-# ==========================================
-# PREPARE FAQ QUESTIONS
+# CREATE FAQ EMBEDDINGS
 # ==========================================
 
 faq_questions = [
@@ -93,10 +77,28 @@ faq_questions = [
     for item in faq_data
 ]
 
-faq_words = [
-    set(tokenize(question))
-    for question in faq_questions
-]
+
+print(
+    "Creating FAQ embeddings..."
+)
+
+
+faq_embeddings = create_embeddings(
+    faq_questions
+)
+
+
+print(
+    "FAQ embeddings ready:",
+    faq_embeddings.shape
+)
+
+
+# ==========================================
+# CONVERSATION MEMORY
+# ==========================================
+
+conversation_history = []
 
 
 # ==========================================
@@ -105,43 +107,34 @@ faq_words = [
 
 def find_relevant_faq(user_question):
 
-    user_words = set(
-        tokenize(user_question)
+    index, score = find_most_similar(
+
+        user_question,
+
+        faq_questions,
+
+        faq_embeddings
+
     )
 
-    best_match = None
-    best_score = 0
 
-    for index, words in enumerate(faq_words):
+    # Minimum semantic similarity
 
-        if not user_words or not words:
-            continue
-
-        common_words = (
-            user_words.intersection(words)
-        )
-
-        score = len(common_words) / math.sqrt(
-            len(user_words) * len(words)
-        )
-
-        if score > best_score:
-
-            best_score = score
-
-            best_match = faq_data[index]
-
-    if best_score < 0.15:
+    if score < 0.30:
 
         return None
 
+
     return {
 
-        "question": best_match["question"],
+        "question":
+            faq_data[index]["question"],
 
-        "answer": best_match["answer"],
+        "answer":
+            faq_data[index]["answer"],
 
-        "score": best_score
+        "score":
+            score
 
     }
 
@@ -172,17 +165,21 @@ def new_chat():
 
     conversation_history = []
 
+
     print(
         "Conversation memory cleared."
     )
 
+
     return jsonify({
+
         "success": True
+
     })
 
 
 # ==========================================
-# CHAT HISTORY API
+# CHAT HISTORY
 # ==========================================
 
 @app.route(
@@ -193,13 +190,16 @@ def history():
 
     conversations = get_chat_history()
 
+
     history_data = []
+
 
     for conversation in conversations:
 
         history_data.append({
 
-            "id": conversation["id"],
+            "id":
+                conversation["id"],
 
             "user_message":
                 conversation["user_message"],
@@ -212,7 +212,10 @@ def history():
 
         })
 
-    return jsonify(history_data)
+
+    return jsonify(
+        history_data
+    )
 
 
 # ==========================================
@@ -227,19 +230,22 @@ def chat():
 
     global conversation_history
 
+
     data = request.get_json()
+
 
     user_message = data.get(
         "message",
         ""
     ).strip()
 
+
     if not user_message:
 
         return jsonify({
 
             "reply":
-            "Please enter a message."
+                "Please enter a message."
 
         })
 
@@ -247,7 +253,7 @@ def chat():
     try:
 
         # ======================================
-        # SEARCH FAQ
+        # SEMANTIC FAQ SEARCH
         # ======================================
 
         relevant_faq = find_relevant_faq(
@@ -271,18 +277,21 @@ def chat():
 
             )
 
+
             print(
                 "Retrieved FAQ:",
                 relevant_faq["question"]
             )
 
+
             print(
-                "Similarity:",
+                "Semantic similarity:",
                 round(
                     relevant_faq["score"],
-                    2
+                    3
                 )
             )
+
 
         else:
 
@@ -293,6 +302,7 @@ def chat():
                 "general AI question."
 
             )
+
 
             print(
                 "No relevant FAQ found. "
@@ -306,12 +316,16 @@ def chat():
 
         conversation_history.append({
 
-            "role": "user",
+            "role":
+                "user",
 
-            "content": user_message
+            "content":
+                user_message
 
         })
 
+
+        # Keep latest 10 messages
 
         conversation_history = (
             conversation_history[-10:]
@@ -359,12 +373,17 @@ CUSTOMER SUPPORT KNOWLEDGE:
         messages = [
 
             {
-                "role": "system",
 
-                "content": system_message
+                "role":
+                    "system",
+
+                "content":
+                    system_message
+
             }
 
         ]
+
 
         messages.extend(
             conversation_history
@@ -387,7 +406,7 @@ CUSTOMER SUPPORT KNOWLEDGE:
 
 
         # ======================================
-        # GET AI RESPONSE
+        # GET RESPONSE
         # ======================================
 
         reply = (
@@ -399,14 +418,16 @@ CUSTOMER SUPPORT KNOWLEDGE:
 
 
         # ======================================
-        # SAVE BOT RESPONSE TO MEMORY
+        # SAVE AI RESPONSE TO MEMORY
         # ======================================
 
         conversation_history.append({
 
-            "role": "assistant",
+            "role":
+                "assistant",
 
-            "content": reply
+            "content":
+                reply
 
         })
 
@@ -417,12 +438,15 @@ CUSTOMER SUPPORT KNOWLEDGE:
 
 
         # ======================================
-        # SAVE CONVERSATION TO SQLITE
+        # SAVE TO SQLITE
         # ======================================
 
         save_conversation(
+
             user_message,
+
             reply
+
         )
 
 
@@ -437,7 +461,8 @@ CUSTOMER SUPPORT KNOWLEDGE:
 
         return jsonify({
 
-            "reply": reply
+            "reply":
+                reply
 
         })
 
@@ -449,11 +474,12 @@ CUSTOMER SUPPORT KNOWLEDGE:
             e
         )
 
+
         return jsonify({
 
             "reply":
-            "Sorry, something went wrong. "
-            "Please try again."
+                "Sorry, something went wrong. "
+                "Please try again."
 
         }), 500
 
