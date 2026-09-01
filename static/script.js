@@ -95,8 +95,47 @@ async function sendMessage() {
         // DISPLAY AI RESPONSE
         // --------------------------------------
 
-        botMessage.textContent =
-            data.reply;
+        botMessage.innerHTML = `
+
+            <div class="bot-response">
+
+                ${escapeHtml(data.reply)}
+
+            </div>
+
+            <div class="feedback-section">
+
+                <span class="feedback-label">
+                    Was this helpful?
+                </span>
+
+                <button
+                    class="feedback-button"
+                    onclick="sendFeedback(
+                        ${data.conversation_id},
+                        'positive',
+                        this
+                    )"
+                    title="Helpful"
+                >
+                    👍
+                </button>
+
+                <button
+                    class="feedback-button"
+                    onclick="sendFeedback(
+                        ${data.conversation_id},
+                        'negative',
+                        this
+                    )"
+                    title="Not helpful"
+                >
+                    👎
+                </button>
+
+            </div>
+
+        `;
 
 
     } catch (error) {
@@ -111,6 +150,106 @@ async function sendMessage() {
 
     chatBox.scrollTop =
         chatBox.scrollHeight;
+}
+
+
+// ==========================================
+// SEND FEEDBACK
+// ==========================================
+
+async function sendFeedback(
+    conversationId,
+    rating,
+    button
+) {
+
+    try {
+
+        const response =
+            await fetch(
+                "/feedback",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body: JSON.stringify({
+
+                        conversation_id:
+                            conversationId,
+
+                        rating:
+                            rating
+
+                    })
+                }
+            );
+
+
+        const data =
+            await response.json();
+
+
+        if (data.success) {
+
+            // Disable both buttons
+            const feedbackSection =
+                button.parentElement;
+
+            const buttons =
+                feedbackSection.querySelectorAll(
+                    ".feedback-button"
+                );
+
+
+            buttons.forEach(
+                currentButton => {
+
+                    currentButton.disabled =
+                        true;
+
+                }
+            );
+
+
+            // Highlight selected button
+            button.classList.add(
+                "selected"
+            );
+
+
+            // Change text
+            const label =
+                feedbackSection.querySelector(
+                    ".feedback-label"
+                );
+
+
+            label.textContent =
+                "Thanks for your feedback!";
+
+
+        } else {
+
+            console.error(
+                "Feedback failed:",
+                data.message
+            );
+
+        }
+
+
+    } catch (error) {
+
+        console.error(
+            "Feedback error:",
+            error
+        );
+
+    }
 }
 
 

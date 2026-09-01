@@ -7,7 +7,9 @@ import json
 from database import (
     initialize_database,
     save_conversation,
-    get_chat_history
+    get_chat_history,
+    save_feedback,
+    get_feedback_stats
 )
 
 from embeddings import (
@@ -108,25 +110,16 @@ conversation_history = []
 def find_relevant_faq(user_question):
 
     index, score = find_most_similar(
-
         user_question,
-
         faq_questions,
-
         faq_embeddings
-
     )
 
-
     # Minimum semantic similarity
-
     if score < 0.30:
-
         return None
 
-
     return {
-
         "question":
             faq_data[index]["question"],
 
@@ -135,7 +128,6 @@ def find_relevant_faq(user_question):
 
         "score":
             score
-
     }
 
 
@@ -165,16 +157,12 @@ def new_chat():
 
     conversation_history = []
 
-
     print(
         "Conversation memory cleared."
     )
 
-
     return jsonify({
-
         "success": True
-
     })
 
 
@@ -190,9 +178,7 @@ def history():
 
     conversations = get_chat_history()
 
-
     history_data = []
-
 
     for conversation in conversations:
 
@@ -212,7 +198,6 @@ def history():
 
         })
 
-
     return jsonify(
         history_data
     )
@@ -230,15 +215,12 @@ def chat():
 
     global conversation_history
 
-
     data = request.get_json()
-
 
     user_message = data.get(
         "message",
         ""
     ).strip()
-
 
     if not user_message:
 
@@ -248,7 +230,6 @@ def chat():
                 "Please enter a message."
 
         })
-
 
     try:
 
@@ -277,12 +258,10 @@ def chat():
 
             )
 
-
             print(
                 "Retrieved FAQ:",
                 relevant_faq["question"]
             )
-
 
             print(
                 "Semantic similarity:",
@@ -291,7 +270,6 @@ def chat():
                     3
                 )
             )
-
 
         else:
 
@@ -302,7 +280,6 @@ def chat():
                 "general AI question."
 
             )
-
 
             print(
                 "No relevant FAQ found. "
@@ -373,17 +350,14 @@ CUSTOMER SUPPORT KNOWLEDGE:
         messages = [
 
             {
-
                 "role":
                     "system",
 
                 "content":
                     system_message
-
             }
 
         ]
-
 
         messages.extend(
             conversation_history
@@ -441,12 +415,9 @@ CUSTOMER SUPPORT KNOWLEDGE:
         # SAVE TO SQLITE
         # ======================================
 
-        save_conversation(
-
+        conversation_id = save_conversation(
             user_message,
-
             reply
-
         )
 
 
@@ -462,7 +433,10 @@ CUSTOMER SUPPORT KNOWLEDGE:
         return jsonify({
 
             "reply":
-                reply
+                reply,
+
+            "conversation_id":
+                conversation_id
 
         })
 
@@ -474,12 +448,115 @@ CUSTOMER SUPPORT KNOWLEDGE:
             e
         )
 
-
         return jsonify({
 
             "reply":
                 "Sorry, something went wrong. "
                 "Please try again."
+
+        }), 500
+
+
+# ==========================================
+# FEEDBACK API
+# ==========================================
+
+@app.route(
+    "/feedback",
+    methods=["POST"]
+)
+def feedback():
+
+    try:
+
+        data = request.get_json()
+
+        conversation_id = data.get(
+            "conversation_id"
+        )
+
+        rating = data.get(
+            "rating"
+        )
+
+
+        # ======================================
+        # VALIDATE CONVERSATION ID
+        # ======================================
+
+        if not conversation_id:
+
+            return jsonify({
+
+                "success":
+                    False,
+
+                "message":
+                    "Conversation ID is required."
+
+            }), 400
+
+
+        # ======================================
+        # VALIDATE RATING
+        # ======================================
+
+        if rating not in [
+            "positive",
+            "negative"
+        ]:
+
+            return jsonify({
+
+                "success":
+                    False,
+
+                "message":
+                    "Invalid feedback."
+
+            }), 400
+
+
+        # ======================================
+        # SAVE FEEDBACK
+        # ======================================
+
+        save_feedback(
+            conversation_id,
+            rating
+        )
+
+
+        print(
+            f"Feedback received: "
+            f"{rating} "
+            f"for conversation "
+            f"{conversation_id}"
+        )
+
+
+        return jsonify({
+
+            "success":
+                True
+
+        })
+
+
+    except Exception as e:
+
+        print(
+            "Feedback error:",
+            e
+        )
+
+        return jsonify({
+
+            "success":
+                False,
+
+            "message":
+                "Unable to save feedback."
 
         }), 500
 

@@ -18,7 +18,7 @@ def get_connection():
 
 
 # ==========================================
-# CREATE TABLE
+# CREATE DATABASE TABLES
 # ==========================================
 
 def initialize_database():
@@ -26,6 +26,11 @@ def initialize_database():
     connection = get_connection()
 
     cursor = connection.cursor()
+
+
+    # --------------------------------------
+    # CONVERSATIONS TABLE
+    # --------------------------------------
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS conversations (
@@ -36,6 +41,23 @@ def initialize_database():
         )
     """)
 
+
+    # --------------------------------------
+    # FEEDBACK TABLE
+    # --------------------------------------
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id INTEGER NOT NULL,
+            rating TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (conversation_id)
+            REFERENCES conversations(id)
+        )
+    """)
+
+
     connection.commit()
 
     connection.close()
@@ -45,15 +67,23 @@ def initialize_database():
 # SAVE CONVERSATION
 # ==========================================
 
-def save_conversation(user_message, bot_response):
+def save_conversation(
+    user_message,
+    bot_response
+):
 
     connection = get_connection()
 
     cursor = connection.cursor()
 
+
     cursor.execute("""
         INSERT INTO conversations
-        (user_message, bot_response, created_at)
+        (
+            user_message,
+            bot_response,
+            created_at
+        )
         VALUES (?, ?, ?)
     """, (
         user_message,
@@ -63,9 +93,16 @@ def save_conversation(user_message, bot_response):
         )
     ))
 
+
+    conversation_id = cursor.lastrowid
+
+
     connection.commit()
 
     connection.close()
+
+
+    return conversation_id
 
 
 # ==========================================
@@ -78,14 +115,106 @@ def get_chat_history():
 
     cursor = connection.cursor()
 
+
     cursor.execute("""
         SELECT *
         FROM conversations
         ORDER BY id DESC
     """)
 
+
     conversations = cursor.fetchall()
 
     connection.close()
 
+
     return conversations
+
+
+# ==========================================
+# SAVE FEEDBACK
+# ==========================================
+
+def save_feedback(
+    conversation_id,
+    rating
+):
+
+    connection = get_connection()
+
+    cursor = connection.cursor()
+
+
+    cursor.execute("""
+        INSERT INTO feedback
+        (
+            conversation_id,
+            rating,
+            created_at
+        )
+        VALUES (?, ?, ?)
+    """, (
+        conversation_id,
+        rating,
+        datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+    ))
+
+
+    connection.commit()
+
+    connection.close()
+
+
+# ==========================================
+# GET FEEDBACK STATISTICS
+# ==========================================
+
+def get_feedback_stats():
+
+    connection = get_connection()
+
+    cursor = connection.cursor()
+
+
+    # Total feedback
+
+    cursor.execute("""
+        SELECT COUNT(*) AS total
+        FROM feedback
+    """)
+
+    total = cursor.fetchone()["total"]
+
+
+    # Positive feedback
+
+    cursor.execute("""
+        SELECT COUNT(*) AS positive
+        FROM feedback
+        WHERE rating = 'positive'
+    """)
+
+    positive = cursor.fetchone()["positive"]
+
+
+    # Negative feedback
+
+    cursor.execute("""
+        SELECT COUNT(*) AS negative
+        FROM feedback
+        WHERE rating = 'negative'
+    """)
+
+    negative = cursor.fetchone()["negative"]
+
+
+    connection.close()
+
+
+    return {
+        "total": total,
+        "positive": positive,
+        "negative": negative
+    }
