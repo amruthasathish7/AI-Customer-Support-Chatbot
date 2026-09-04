@@ -10,7 +10,10 @@ DATABASE_NAME = "chat_history.db"
 # ==========================================
 
 def get_connection():
-    connection = sqlite3.connect(DATABASE_NAME)
+
+    connection = sqlite3.connect(
+        DATABASE_NAME
+    )
 
     connection.row_factory = sqlite3.Row
 
@@ -28,32 +31,43 @@ def initialize_database():
     cursor = connection.cursor()
 
 
-    # --------------------------------------
+    # ======================================
     # CONVERSATIONS TABLE
-    # --------------------------------------
+    # ======================================
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS conversations (
+
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+
             user_message TEXT NOT NULL,
+
             bot_response TEXT NOT NULL,
+
             created_at TEXT NOT NULL
+
         )
     """)
 
 
-    # --------------------------------------
+    # ======================================
     # FEEDBACK TABLE
-    # --------------------------------------
+    # ======================================
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS feedback (
+
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+
             conversation_id INTEGER NOT NULL,
+
             rating TEXT NOT NULL,
+
             created_at TEXT NOT NULL,
+
             FOREIGN KEY (conversation_id)
             REFERENCES conversations(id)
+
         )
     """)
 
@@ -84,13 +98,18 @@ def save_conversation(
             bot_response,
             created_at
         )
+
         VALUES (?, ?, ?)
     """, (
+
         user_message,
+
         bot_response,
+
         datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
         )
+
     ))
 
 
@@ -125,6 +144,7 @@ def get_chat_history():
 
     conversations = cursor.fetchall()
 
+
     connection.close()
 
 
@@ -152,13 +172,18 @@ def save_feedback(
             rating,
             created_at
         )
+
         VALUES (?, ?, ?)
     """, (
+
         conversation_id,
+
         rating,
+
         datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
         )
+
     ))
 
 
@@ -178,7 +203,9 @@ def get_feedback_stats():
     cursor = connection.cursor()
 
 
-    # Total feedback
+    # ======================================
+    # TOTAL FEEDBACK
+    # ======================================
 
     cursor.execute("""
         SELECT COUNT(*) AS total
@@ -188,7 +215,9 @@ def get_feedback_stats():
     total = cursor.fetchone()["total"]
 
 
-    # Positive feedback
+    # ======================================
+    # POSITIVE FEEDBACK
+    # ======================================
 
     cursor.execute("""
         SELECT COUNT(*) AS positive
@@ -199,7 +228,9 @@ def get_feedback_stats():
     positive = cursor.fetchone()["positive"]
 
 
-    # Negative feedback
+    # ======================================
+    # NEGATIVE FEEDBACK
+    # ======================================
 
     cursor.execute("""
         SELECT COUNT(*) AS negative
@@ -214,7 +245,100 @@ def get_feedback_stats():
 
 
     return {
+
         "total": total,
+
         "positive": positive,
+
         "negative": negative
+
+    }
+
+
+# ==========================================
+# GET DASHBOARD STATISTICS
+# ==========================================
+
+def get_dashboard_stats():
+
+    connection = get_connection()
+
+    cursor = connection.cursor()
+
+
+    # ======================================
+    # TOTAL CONVERSATIONS
+    # ======================================
+
+    cursor.execute("""
+        SELECT COUNT(*) AS total_conversations
+        FROM conversations
+    """)
+
+    total_conversations = (
+        cursor.fetchone()["total_conversations"]
+    )
+
+
+    # ======================================
+    # TOTAL FEEDBACK
+    # ======================================
+
+    cursor.execute("""
+        SELECT COUNT(*) AS total_feedback
+        FROM feedback
+    """)
+
+    total_feedback = (
+        cursor.fetchone()["total_feedback"]
+    )
+
+
+    # ======================================
+    # POSITIVE FEEDBACK
+    # ======================================
+
+    cursor.execute("""
+        SELECT COUNT(*) AS positive
+        FROM feedback
+        WHERE rating = 'positive'
+    """)
+
+    positive = (
+        cursor.fetchone()["positive"]
+    )
+
+
+    # ======================================
+    # NEGATIVE FEEDBACK
+    # ======================================
+
+    cursor.execute("""
+        SELECT COUNT(*) AS negative
+        FROM feedback
+        WHERE rating = 'negative'
+    """)
+
+    negative = (
+        cursor.fetchone()["negative"]
+    )
+
+
+    connection.close()
+
+
+    return {
+
+        "total_conversations":
+            total_conversations,
+
+        "total_feedback":
+            total_feedback,
+
+        "positive":
+            positive,
+
+        "negative":
+            negative
+
     }

@@ -1,34 +1,99 @@
 [
     {
+        "domain": "ecommerce",
         "question": "How can I track my order?",
-        "answer": "You can track your order from the Orders section of your account."
+        "answer": "You can track your order by logging into your account and opening the Orders section. Select your order to view its current status and tracking details."
     },
     {
-        "question": "How long does delivery take?",
-        "answer": "Standard delivery usually takes 3 to 5 business days."
+        "domain": "ecommerce",
+        "question": "My package has not arrived.",
+        "answer": "I'm sorry your package has not arrived yet. Please open the Orders section of your account to check the latest delivery status and tracking information."
     },
     {
-        "question": "Can I cancel my order?",
-        "answer": "You can cancel your order before it has been shipped."
-    },
-    {
-        "question": "How can I return a product?",
-        "answer": "You can request a return within 7 days of receiving the product."
-    },
-    {
-        "question": "My payment failed. What should I do?",
-        "answer": "Please check your payment details and try again. You can also try another supported payment method."
-    },
-    {
-        "question": "How long does a refund take?",
-        "answer": "Refunds are normally processed within 5 to 7 business days after the return is approved."
-    },
-    {
+        "domain": "ecommerce",
         "question": "My product arrived damaged.",
-        "answer": "Please take photographs of the damaged product and packaging and submit a return or replacement request."
+        "answer": "I'm sorry your product arrived damaged. Please contact customer support with your order details and, if possible, provide photos of the damaged product so the issue can be reviewed."
     },
     {
-        "question": "How can I contact customer support?",
-        "answer": "You can contact customer support through the Help section of the website."
+        "domain": "ecommerce",
+        "question": "I received the wrong product.",
+        "answer": "I'm sorry you received the wrong product. Please contact customer support with your order details so the item can be reviewed and the appropriate replacement or resolution can be provided."
+    },
+    {
+        "domain": "ecommerce",
+        "question": "How can I cancel my order?",
+        "answer": "You can try cancelling your order from the Orders section of your account. If cancellation is no longer available, please contact customer support for assistance."
+    },
+    {
+        "domain": "ecommerce",
+        "question": "How can I get a refund?",
+        "answer": "Refund eligibility depends on the order and the applicable return policy. Please open your order details or contact customer support for help with your refund request."
+    },
+
+    {
+        "domain": "food_delivery",
+        "question": "Where is my food delivery?",
+        "answer": "You can track your food delivery from the Orders section of the food delivery app. Open your current order to see the restaurant and delivery status."
+    },
+    {
+        "domain": "food_delivery",
+        "question": "My food delivery is late.",
+        "answer": "I'm sorry your food delivery is late. Please check the current order status in the app. If the delivery is significantly delayed, contact customer support for assistance."
+    },
+    {
+        "domain": "food_delivery",
+        "question": "My food arrived cold.",
+        "answer": "I'm sorry your food arrived cold. Please report the issue through the order support section and provide your order details so customer support can review it."
+    },
+    {
+        "domain": "food_delivery",
+        "question": "I received the wrong food.",
+        "answer": "I'm sorry you received the wrong food. Please report the issue through the order support section with your order details so it can be reviewed."
+    },
+    {
+        "domain": "food_delivery",
+        "question": "An item is missing from my food order.",
+        "answer": "I'm sorry an item is missing from your order. Please open the order support section and report the missing item with your order details."
+    },
+    {
+        "domain": "food_delivery",
+        "question": "How can I cancel my food order?",
+        "answer": "You can try cancelling the order from the current order screen. Cancellation availability may depend on the order status."
+    },
+    {
+        "domain": "food_delivery",
+        "question": "My food delivery payment failed.",
+        "answer": "Please check your payment details and try the payment again. If the problem continues, try another supported payment method or contact customer support."
+    },
+
+    {
+        "domain": "banking",
+        "question": "My card payment failed.",
+        "answer": "It looks like your card payment did not go through. Please double-check your payment details and try again. If the issue continues, try another supported payment method or contact your bank."
+    },
+    {
+        "domain": "banking",
+        "question": "My bank transfer failed.",
+        "answer": "Please check the recipient details and try the transfer again. If the transfer continues to fail, contact your bank for assistance."
+    },
+    {
+        "domain": "banking",
+        "question": "How can I check my account balance?",
+        "answer": "You can check your account balance by signing into your banking application or online banking account and opening the account summary."
+    },
+    {
+        "domain": "banking",
+        "question": "I do not recognize a transaction.",
+        "answer": "If you do not recognize a transaction, review the transaction details and contact your bank's official support channel immediately."
+    },
+    {
+        "domain": "banking",
+        "question": "How can I block my card?",
+        "answer": "If your card is lost, stolen, or compromised, use your bank's official app or contact the bank through its official support channel to block the card."
+    },
+    {
+        "domain": "banking",
+        "question": "How can I reset my banking password?",
+        "answer": "Use the password reset option on your bank's official login page or application. Follow the identity verification steps provided by your bank."
     }
 ]

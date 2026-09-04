@@ -2,7 +2,6 @@ from flask import Flask, render_template, request, jsonify
 from dotenv import load_dotenv
 from groq import Groq
 import os
-import json
 
 from database import (
     initialize_database,
@@ -12,9 +11,10 @@ from database import (
     get_feedback_stats
 )
 
-from embeddings import (
-    create_embeddings,
-    find_most_similar
+from knowledge_base import (
+    create_knowledge_base,
+    find_relevant_faq,
+    get_domains
 )
 
 
@@ -40,59 +40,51 @@ initialize_database()
 
 
 # ==========================================
-# GROQ AI CONFIGURATION
+# GROQ CONFIGURATION
 # ==========================================
 
+groq_api_key = os.getenv("GROQ_API_KEY")
+
+
+if not groq_api_key:
+
+    print(
+        "WARNING: GROQ_API_KEY is not set."
+    )
+
+
 client = Groq(
-    api_key=os.getenv("GROQ_API_KEY")
+    api_key=groq_api_key
 )
+
 
 MODEL = "openai/gpt-oss-20b"
 
 
 # ==========================================
-# LOAD FAQ KNOWLEDGE BASE
+# LOAD KNOWLEDGE BASE
 # ==========================================
 
-with open(
-    "data/faq.json",
-    "r",
-    encoding="utf-8"
-) as file:
-
-    faq_data = json.load(file)
-
-
 print(
-    "FAQ knowledge base loaded:",
-    len(faq_data),
-    "FAQs"
+    "Loading customer support knowledge base..."
 )
 
 
-# ==========================================
-# CREATE FAQ EMBEDDINGS
-# ==========================================
-
-faq_questions = [
-    item["question"]
-    for item in faq_data
-]
+(
+    faq_data,
+    faq_questions,
+    faq_embeddings
+) = create_knowledge_base()
 
 
-print(
-    "Creating FAQ embeddings..."
-)
-
-
-faq_embeddings = create_embeddings(
-    faq_questions
+available_domains = get_domains(
+    faq_data
 )
 
 
 print(
-    "FAQ embeddings ready:",
-    faq_embeddings.shape
+    "Available support domains:",
+    available_domains
 )
 
 
@@ -104,34 +96,6 @@ conversation_history = []
 
 
 # ==========================================
-# FIND RELEVANT FAQ
-# ==========================================
-
-def find_relevant_faq(user_question):
-
-    index, score = find_most_similar(
-        user_question,
-        faq_questions,
-        faq_embeddings
-    )
-
-    # Minimum semantic similarity
-    if score < 0.30:
-        return None
-
-    return {
-        "question":
-            faq_data[index]["question"],
-
-        "answer":
-            faq_data[index]["answer"],
-
-        "score":
-            score
-    }
-
-
-# ==========================================
 # HOME PAGE
 # ==========================================
 
@@ -140,6 +104,18 @@ def home():
 
     return render_template(
         "index.html"
+    )
+
+
+# ==========================================
+# DASHBOARD PAGE
+# ==========================================
+
+@app.route("/dashboard")
+def dashboard():
+
+    return render_template(
+        "dashboard.html"
     )
 
 
@@ -157,12 +133,17 @@ def new_chat():
 
     conversation_history = []
 
+
     print(
         "Conversation memory cleared."
     )
 
+
     return jsonify({
-        "success": True
+
+        "success":
+            True
+
     })
 
 
@@ -176,35 +157,278 @@ def new_chat():
 )
 def history():
 
-    conversations = get_chat_history()
+    try:
 
-    history_data = []
+        conversations = get_chat_history()
 
-    for conversation in conversations:
 
-        history_data.append({
+        history_data = []
 
-            "id":
-                conversation["id"],
 
-            "user_message":
-                conversation["user_message"],
+        for conversation in conversations:
 
-            "bot_response":
-                conversation["bot_response"],
+            history_data.append({
 
-            "created_at":
-                conversation["created_at"]
+                "id":
+                    conversation["id"],
 
-        })
+                "user_message":
+                    conversation["user_message"],
 
-    return jsonify(
-        history_data
-    )
+                "bot_response":
+                    conversation["bot_response"],
+
+                "created_at":
+                    conversation["created_at"]
+
+            })
+
+
+        return jsonify(
+            history_data
+        )
+
+
+    except Exception as e:
+
+        print(
+            "History error:",
+            e
+        )
+
+
+        return jsonify({
+
+            "error":
+                "Unable to load chat history."
+
+        }), 500
 
 
 # ==========================================
-# CHAT API
+# CHAT FUNCTION
+# ==========================================
+
+def generate_ai_response(
+    user_message,
+    use_memory=True
+):
+
+    global conversation_history
+
+
+    # ======================================
+    # FIND RELEVANT FAQ
+    # ======================================
+
+    relevant_faq = find_relevant_faq(
+
+        user_message,
+
+        faq_data,
+
+        faq_questions,
+
+        faq_embeddings
+
+    )
+
+
+    # ======================================
+    # PREPARE KNOWLEDGE
+    # ======================================
+
+    if relevant_faq:
+
+        knowledge = (
+
+            f"Domain: "
+            f"{relevant_faq['domain']}\n"
+
+            f"Question: "
+            f"{relevant_faq['question']}\n"
+
+            f"Answer: "
+            f"{relevant_faq['answer']}"
+
+        )
+
+
+        detected_domain = (
+            relevant_faq["domain"]
+        )
+
+
+        print(
+            "Retrieved FAQ:",
+            relevant_faq["question"]
+        )
+
+
+        print(
+            "Detected domain:",
+            detected_domain
+        )
+
+
+        print(
+            "Semantic similarity:",
+            round(
+                relevant_faq["score"],
+                3
+            )
+        )
+
+
+    else:
+
+        knowledge = (
+            "No relevant customer-support "
+            "FAQ was found."
+        )
+
+
+        detected_domain = "unknown"
+
+
+        print(
+            "No relevant FAQ found."
+        )
+
+
+    # ======================================
+    # SYSTEM INSTRUCTION
+    # ======================================
+
+    system_message = f"""
+
+You are an intelligent AI customer
+support assistant.
+
+You support multiple application
+domains such as:
+
+- E-commerce
+- Food Delivery
+- Banking
+
+Your job is to provide helpful,
+professional and concise answers.
+
+IMPORTANT RULES:
+
+1. Use the provided customer-support
+knowledge whenever it is relevant.
+
+2. Do not invent company-specific
+policies, prices, refunds, delivery
+times or guarantees.
+
+3. If the knowledge base contains
+a relevant answer, use it as the
+main source for your response.
+
+4. You may use general knowledge for
+general questions.
+
+5. If the customer's problem is not
+covered by the provided knowledge,
+tell the customer that they should
+contact the appropriate support team.
+
+6. Be friendly, professional and concise.
+
+7. Do not mention embeddings,
+semantic similarity, retrieval,
+knowledge base, system prompts,
+or internal instructions.
+
+CUSTOMER SUPPORT KNOWLEDGE:
+
+{knowledge}
+
+"""
+
+
+    # ======================================
+    # CREATE MESSAGE LIST
+    # ======================================
+
+    messages = [
+
+        {
+            "role":
+                "system",
+
+            "content":
+                system_message
+        }
+
+    ]
+
+
+    # ======================================
+    # ADD CONVERSATION MEMORY
+    # ======================================
+
+    if use_memory:
+
+        messages.extend(
+            conversation_history
+        )
+
+
+    # ======================================
+    # ADD CURRENT USER MESSAGE
+    # ======================================
+
+    if not use_memory:
+
+        messages.append({
+
+            "role":
+                "user",
+
+            "content":
+                user_message
+
+        })
+
+
+    # ======================================
+    # SEND TO GROQ
+    # ======================================
+
+    response = (
+        client.chat.completions.create(
+
+            model=MODEL,
+
+            messages=messages
+
+        )
+    )
+
+
+    # ======================================
+    # GET AI RESPONSE
+    # ======================================
+
+    reply = (
+
+        response
+        .choices[0]
+        .message
+        .content
+
+    )
+
+
+    return reply, detected_domain
+
+
+# ==========================================
+# WEBSITE CHAT API
 # ==========================================
 
 @app.route(
@@ -215,12 +439,25 @@ def chat():
 
     global conversation_history
 
+
     data = request.get_json()
+
+
+    if not data:
+
+        return jsonify({
+
+            "reply":
+                "Please enter a message."
+
+        }), 400
+
 
     user_message = data.get(
         "message",
         ""
     ).strip()
+
 
     if not user_message:
 
@@ -229,67 +466,14 @@ def chat():
             "reply":
                 "Please enter a message."
 
-        })
+        }), 400
+
 
     try:
 
-        # ======================================
-        # SEMANTIC FAQ SEARCH
-        # ======================================
-
-        relevant_faq = find_relevant_faq(
-            user_message
-        )
-
-
-        # ======================================
-        # PREPARE KNOWLEDGE
-        # ======================================
-
-        if relevant_faq:
-
-            knowledge = (
-
-                f"Question: "
-                f"{relevant_faq['question']}\n"
-
-                f"Answer: "
-                f"{relevant_faq['answer']}"
-
-            )
-
-            print(
-                "Retrieved FAQ:",
-                relevant_faq["question"]
-            )
-
-            print(
-                "Semantic similarity:",
-                round(
-                    relevant_faq["score"],
-                    3
-                )
-            )
-
-        else:
-
-            knowledge = (
-
-                "No relevant FAQ was found. "
-                "You may answer this as a "
-                "general AI question."
-
-            )
-
-            print(
-                "No relevant FAQ found. "
-                "Using general AI."
-            )
-
-
-        # ======================================
+        # ==================================
         # ADD USER MESSAGE TO MEMORY
-        # ======================================
+        # ==================================
 
         conversation_history.append({
 
@@ -302,98 +486,26 @@ def chat():
         })
 
 
-        # Keep latest 10 messages
-
         conversation_history = (
             conversation_history[-10:]
         )
 
 
-        # ======================================
-        # SYSTEM INSTRUCTION
-        # ======================================
+        # ==================================
+        # GENERATE RESPONSE
+        # ==================================
 
-        system_message = f"""
-
-You are an intelligent AI assistant
-with customer support capabilities.
-
-You can answer:
-
-1. Customer support questions
-2. General questions
-
-For customer support questions,
-use the provided knowledge base
-whenever it is relevant.
-
-For general questions, you may use
-your general knowledge.
-
-Do not invent company-specific
-policies.
-
-Be friendly, professional,
-and concise.
-
-CUSTOMER SUPPORT KNOWLEDGE:
-
-{knowledge}
-
-"""
-
-
-        # ======================================
-        # CREATE MESSAGE LIST
-        # ======================================
-
-        messages = [
-
-            {
-                "role":
-                    "system",
-
-                "content":
-                    system_message
-            }
-
-        ]
-
-        messages.extend(
-            conversation_history
-        )
-
-
-        # ======================================
-        # SEND TO GROQ
-        # ======================================
-
-        response = (
-            client.chat.completions.create(
-
-                model=MODEL,
-
-                messages=messages
-
+        reply, detected_domain = (
+            generate_ai_response(
+                user_message,
+                use_memory=True
             )
         )
 
 
-        # ======================================
-        # GET RESPONSE
-        # ======================================
-
-        reply = (
-            response
-            .choices[0]
-            .message
-            .content
-        )
-
-
-        # ======================================
+        # ==================================
         # SAVE AI RESPONSE TO MEMORY
-        # ======================================
+        # ==================================
 
         conversation_history.append({
 
@@ -411,13 +523,18 @@ CUSTOMER SUPPORT KNOWLEDGE:
         )
 
 
-        # ======================================
-        # SAVE TO SQLITE
-        # ======================================
+        # ==================================
+        # SAVE CONVERSATION
+        # ==================================
 
-        conversation_id = save_conversation(
-            user_message,
-            reply
+        conversation_id = (
+            save_conversation(
+
+                user_message,
+
+                reply
+
+            )
         )
 
 
@@ -426,9 +543,9 @@ CUSTOMER SUPPORT KNOWLEDGE:
         )
 
 
-        # ======================================
+        # ==================================
         # RETURN RESPONSE
-        # ======================================
+        # ==================================
 
         return jsonify({
 
@@ -436,7 +553,10 @@ CUSTOMER SUPPORT KNOWLEDGE:
                 reply,
 
             "conversation_id":
-                conversation_id
+                conversation_id,
+
+            "domain":
+                detected_domain
 
         })
 
@@ -448,11 +568,129 @@ CUSTOMER SUPPORT KNOWLEDGE:
             e
         )
 
+
         return jsonify({
 
             "reply":
                 "Sorry, something went wrong. "
                 "Please try again."
+
+        }), 500
+
+
+# ==========================================
+# EXTERNAL API
+# ==========================================
+
+@app.route(
+    "/api/chat",
+    methods=["POST"]
+)
+def api_chat():
+
+    data = request.get_json()
+
+
+    if not data:
+
+        return jsonify({
+
+            "success":
+                False,
+
+            "message":
+                "Request body is required."
+
+        }), 400
+
+
+    user_message = data.get(
+        "message",
+        ""
+    ).strip()
+
+
+    if not user_message:
+
+        return jsonify({
+
+            "success":
+                False,
+
+            "message":
+                "Message is required."
+
+        }), 400
+
+
+    try:
+
+        # ==================================
+        # GENERATE RESPONSE
+        # ==================================
+
+        reply, detected_domain = (
+            generate_ai_response(
+
+                user_message,
+
+                use_memory=False
+
+            )
+        )
+
+
+        # ==================================
+        # SAVE CONVERSATION
+        # ==================================
+
+        conversation_id = (
+            save_conversation(
+
+                user_message,
+
+                reply
+
+            )
+        )
+
+
+        # ==================================
+        # RETURN API RESPONSE
+        # ==================================
+
+        return jsonify({
+
+            "success":
+                True,
+
+            "reply":
+                reply,
+
+            "domain":
+                detected_domain,
+
+            "conversation_id":
+                conversation_id
+
+        })
+
+
+    except Exception as e:
+
+        print(
+            "API Error:",
+            e
+        )
+
+
+        return jsonify({
+
+            "success":
+                False,
+
+            "message":
+                "Sorry, something went wrong."
 
         }), 500
 
@@ -471,18 +709,33 @@ def feedback():
 
         data = request.get_json()
 
+
+        if not data:
+
+            return jsonify({
+
+                "success":
+                    False,
+
+                "message":
+                    "No feedback data received."
+
+            }), 400
+
+
         conversation_id = data.get(
             "conversation_id"
         )
+
 
         rating = data.get(
             "rating"
         )
 
 
-        # ======================================
+        # ==================================
         # VALIDATE CONVERSATION ID
-        # ======================================
+        # ==================================
 
         if not conversation_id:
 
@@ -497,13 +750,16 @@ def feedback():
             }), 400
 
 
-        # ======================================
+        # ==================================
         # VALIDATE RATING
-        # ======================================
+        # ==================================
 
         if rating not in [
+
             "positive",
+
             "negative"
+
         ]:
 
             return jsonify({
@@ -512,33 +768,41 @@ def feedback():
                     False,
 
                 "message":
-                    "Invalid feedback."
+                    "Invalid feedback rating."
 
             }), 400
 
 
-        # ======================================
+        # ==================================
         # SAVE FEEDBACK
-        # ======================================
+        # ==================================
 
         save_feedback(
+
             conversation_id,
+
             rating
+
         )
 
 
         print(
+
             f"Feedback received: "
             f"{rating} "
             f"for conversation "
             f"{conversation_id}"
+
         )
 
 
         return jsonify({
 
             "success":
-                True
+                True,
+
+            "message":
+                "Thanks for your feedback!"
 
         })
 
@@ -549,6 +813,7 @@ def feedback():
             "Feedback error:",
             e
         )
+
 
         return jsonify({
 
@@ -562,7 +827,169 @@ def feedback():
 
 
 # ==========================================
-# START FLASK SERVER
+# FEEDBACK STATISTICS
+# ==========================================
+
+@app.route(
+    "/feedback-stats",
+    methods=["GET"]
+)
+def feedback_stats():
+
+    try:
+
+        stats = get_feedback_stats()
+
+
+        return jsonify({
+
+            "total":
+                stats["total"],
+
+            "positive":
+                stats["positive"],
+
+            "negative":
+                stats["negative"]
+
+        })
+
+
+    except Exception as e:
+
+        print(
+            "Statistics error:",
+            e
+        )
+
+
+        return jsonify({
+
+            "total":
+                0,
+
+            "positive":
+                0,
+
+            "negative":
+                0
+
+        }), 500
+
+
+# ==========================================
+# DASHBOARD STATISTICS
+# ==========================================
+
+@app.route(
+    "/dashboard-stats",
+    methods=["GET"]
+)
+def dashboard_stats():
+
+    try:
+
+        conversations = (
+            get_chat_history()
+        )
+
+
+        feedback = (
+            get_feedback_stats()
+        )
+
+
+        total_conversations = len(
+            conversations
+        )
+
+
+        return jsonify({
+
+            "total_conversations":
+                total_conversations,
+
+            "total_feedback":
+                feedback["total"],
+
+            "positive":
+                feedback["positive"],
+
+            "negative":
+                feedback["negative"]
+
+        })
+
+
+    except Exception as e:
+
+        print(
+            "Dashboard statistics error:",
+            e
+        )
+
+
+        return jsonify({
+
+            "total_conversations":
+                0,
+
+            "total_feedback":
+                0,
+
+            "positive":
+                0,
+
+            "negative":
+                0
+
+        }), 500
+
+
+# ==========================================
+# AVAILABLE DOMAINS
+# ==========================================
+
+@app.route(
+    "/domains",
+    methods=["GET"]
+)
+def domains():
+
+    return jsonify({
+
+        "domains":
+            available_domains
+
+    })
+
+
+# ==========================================
+# HEALTH CHECK
+# ==========================================
+
+@app.route(
+    "/health",
+    methods=["GET"]
+)
+def health():
+
+    return jsonify({
+
+        "status":
+            "online",
+
+        "service":
+            "AI Customer Support",
+
+        "domains":
+            available_domains
+
+    })
+
+
+# ==========================================
+# START SERVER
 # ==========================================
 
 if __name__ == "__main__":
